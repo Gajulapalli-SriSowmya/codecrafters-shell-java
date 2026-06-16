@@ -1,5 +1,7 @@
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -38,14 +40,26 @@ public class Main {
         String redirectFile = null;
         boolean shouldRedirectStdout = false;
         boolean shouldRedirectStderr = false;
+        boolean isAppend = false; // Tracks if redirection should append contents
 
-        // 1. Parse tokens and extract redirection operators
+        // 1. Parse tokens and extract redirection operators (>, 1>, 2>, >>, 1>>)
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStdout = true;
+                    isAppend = false;
+                    i++; 
+                } else {
+                    System.err.println("shell: syntax error near unexpected token 'newline'");
+                    return;
+                }
+            } else if (token.equals(">>") || token.equals("1>>")) {
+                if (i + 1 < tokens.size()) {
+                    redirectFile = tokens.get(i + 1);
+                    shouldRedirectStdout = true;
+                    isAppend = true;
                     i++; 
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
@@ -55,6 +69,7 @@ public class Main {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStderr = true;
+                    isAppend = false;
                     i++; 
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
@@ -69,7 +84,7 @@ public class Main {
             return;
         }
 
-        // 2. CRITICAL FIX: Always ensure the target redirection file is initialized/created
+        // 2. Ensure target redirection file is initialized/created
         File targetFile = null;
         if (redirectFile != null) {
             targetFile = new File(redirectFile);
@@ -80,7 +95,6 @@ public class Main {
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
-            // Touch/create the file immediately if it doesn't exist yet (standard shell behavior)
             try {
                 if (!targetFile.exists()) {
                     targetFile.createNewFile();
@@ -113,7 +127,7 @@ public class Main {
             String outputText = sb.toString();
             
             if (shouldRedirectStdout && targetFile != null) {
-                writeOutputFile(outputText + "\n", targetFile);
+                writeOutputFile(outputText + "\n", targetFile, isAppend);
             } else {
                 System.out.println(outputText);
             }
@@ -146,7 +160,7 @@ public class Main {
             } else {
                 String errMessage = "cd: " + targetPath + ": No such file or directory\n";
                 if (shouldRedirectStderr && targetFile != null) {
-                    writeOutputFile(errMessage, targetFile);
+                    writeOutputFile(errMessage, targetFile, isAppend);
                 } else {
                     System.out.print(errMessage);
                 }
@@ -156,7 +170,7 @@ public class Main {
         } else if (baseCommand.equals("pwd")) {
             String currentDir = System.getProperty("user.dir");
             if (shouldRedirectStdout && targetFile != null) {
-                writeOutputFile(currentDir + "\n", targetFile);
+                writeOutputFile(currentDir + "\n", targetFile, isAppend);
             } else {
                 System.out.println(currentDir);
             }
@@ -193,7 +207,7 @@ public class Main {
             }
 
             if (shouldRedirectStdout && targetFile != null) {
-                writeOutputFile(outputText, targetFile);
+                writeOutputFile(outputText, targetFile, isAppend);
             } else {
                 System.out.print(outputText);
             }
@@ -205,7 +219,12 @@ public class Main {
         pb.directory(new File(System.getProperty("user.dir")));
 
         if (shouldRedirectStdout && targetFile != null) {
-            pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
+            // Check whether to use appendTo or to (overwrite) mode
+            if (isAppend) {
+                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetFile));
+            } else {
+                pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
+            }
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         } else if (shouldRedirectStderr && targetFile != null) {
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
@@ -221,7 +240,7 @@ public class Main {
         } catch (IOException | InterruptedException e) {
             String missingCmdErr = baseCommand + ": command not found\n";
             if (shouldRedirectStderr && targetFile != null) {
-                writeOutputFile(missingCmdErr, targetFile);
+                writeOutputFile(missingCmdErr, targetFile, isAppend);
             } else {
                 System.out.print(missingCmdErr);
             }
@@ -229,11 +248,15 @@ public class Main {
     }
 
     /**
-     * Helper to write string content safely to a File object
+     * Helper to write raw content safely to a File with append flag support
      */
-    private static void writeOutputFile(String content, File outputFile) {
+    private static void writeOutputFile(String content, File outputFile, boolean append) {
         try {
-            java.nio.file.Files.writeString(outputFile.toPath(), content);
+            if (append) {
+                Files.writeString(outputFile.toPath(), content, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            } else {
+                Files.writeString(outputFile.toPath(), content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            }
         } catch (IOException e) {
             System.err.print("shell: " + e.getMessage());
         }
