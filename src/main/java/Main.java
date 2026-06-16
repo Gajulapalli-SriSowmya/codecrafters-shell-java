@@ -35,22 +35,34 @@ public class Main {
             
             // 3. Handle the pwd builtin command
             else if (command.equals("pwd")) {
-                // Dynamically prints the updated user.dir property
                 System.out.println(System.getProperty("user.dir"));
             }
             
-            // 4. Handle the cd builtin command (The new addition)
+            // 4. Handle the cd builtin command (Supports Absolute & Relative paths)
             else if (command.equals("cd")) {
                 if (tokens.length < 2) {
-                    continue; // Skip if no directory is specified
+                    continue; 
                 }
                 String targetPath = tokens[1];
-                File directory = new File(targetPath);
+                File directory;
 
-                if (directory.exists() && directory.isDirectory()) {
-                    // Update our shell's current working directory context
-                    System.setProperty("user.dir", directory.getAbsolutePath());
+                // If path starts with '/' it's absolute; otherwise resolve relative to current dir
+                if (targetPath.startsWith("/")) {
+                    directory = new File(targetPath);
                 } else {
+                    directory = new File(System.getProperty("user.dir"), targetPath);
+                }
+
+                try {
+                    // getCanonicalFile() resolves '.' and '..' and normalizes the path
+                    File canonicalDir = directory.getCanonicalFile();
+
+                    if (canonicalDir.exists() && canonicalDir.isDirectory()) {
+                        System.setProperty("user.dir", canonicalDir.getAbsolutePath());
+                    } else {
+                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                    }
+                } catch (Exception e) {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
                 }
             }
@@ -89,8 +101,6 @@ public class Main {
                     }
 
                     ProcessBuilder pb = new ProcessBuilder(commandList);
-                    
-                    // Crucial: Pass our tracked directory state to the external process environment
                     pb.directory(new File(System.getProperty("user.dir")));
                     
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
