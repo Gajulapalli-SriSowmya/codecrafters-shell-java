@@ -41,15 +41,30 @@ public class Main {
                     lastTabInput = currentInput;
                 }
 
-                if (!currentInput.isEmpty()) {
+                // Check if we have anything typed (ignoring outer spaces for command check)
+                if (!currentInput.trim().isEmpty()) {
                     Set<String> uniqueMatches = new HashSet<>();
                     String prefix = "";
-                    boolean isFilenameCompletion = currentInput.contains(" ");
+                    
+                    // We are in filename completion mode if there is a space separating a command from arguments
+                    boolean isFilenameCompletion = currentInput.trim().contains(" ") || currentInput.endsWith(" ");
                     File targetedSearchDir = null;
 
                     if (isFilenameCompletion) {
-                        int lastSpaceIdx = currentInput.lastIndexOf(' ');
-                        String pathAndPrefix = currentInput.substring(lastSpaceIdx + 1);
+                        // Find where the last argument starts by stripping trailing spaces for layout calculations
+                        String trackingInput = currentInput;
+                        while (trackingInput.endsWith(" ")) {
+                            trackingInput = trackingInput.substring(0, trackingInput.length() - 1);
+                        }
+                        
+                        int lastSpaceIdx = trackingInput.lastIndexOf(' ');
+                        String pathAndPrefix = "";
+                        if (lastSpaceIdx != -1) {
+                            pathAndPrefix = currentInput.substring(lastSpaceIdx + 1);
+                        } else {
+                            // It was just "command " with nothing after it yet
+                            pathAndPrefix = currentInput.substring(currentInput.indexOf(' ') + 1);
+                        }
                         
                         targetedSearchDir = new File(System.getProperty("user.dir"));
                         
@@ -74,6 +89,7 @@ public class Main {
                             }
                         }
                     } else {
+                        // --- COMMAND COMPLETION MODE ---
                         prefix = currentInput.trim();
                         
                         for (String builtin : BUILTINS) {
@@ -107,13 +123,12 @@ public class Main {
 
                     if (sortedMatches.size() == 1) {
                         String matchedItem = sortedMatches.get(0);
-                        String suffix = " "; // Default trailing character for files/commands
+                        String suffix = " "; 
                         
-                        // Check if the single match points to a directory path
                         if (isFilenameCompletion && targetedSearchDir != null) {
                             File resolvedMatch = new File(targetedSearchDir, matchedItem);
                             if (resolvedMatch.isDirectory()) {
-                                suffix = "/"; // Append slash instead of space for directories
+                                suffix = "/"; 
                             }
                         }
                         
@@ -132,7 +147,6 @@ public class Main {
                             System.out.println();
                             for (int i = 0; i < sortedMatches.size(); i++) {
                                 String matchItem = sortedMatches.get(i);
-                                // Append slash to directory names in list output if matching files
                                 if (isFilenameCompletion && targetedSearchDir != null) {
                                     File resolvedMatch = new File(targetedSearchDir, matchItem);
                                     if (resolvedMatch.isDirectory()) {
