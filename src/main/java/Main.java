@@ -33,13 +33,29 @@ public class Main {
                 System.out.println(String.join(" ", echoArgs));
             } 
             
-            // 3. Handle the pwd builtin command (The new addition)
+            // 3. Handle the pwd builtin command
             else if (command.equals("pwd")) {
-                // System.getProperty("user.dir") fetches the absolute path of the current directory
+                // Dynamically prints the updated user.dir property
                 System.out.println(System.getProperty("user.dir"));
             }
             
-            // 4. Handle the type builtin command
+            // 4. Handle the cd builtin command (The new addition)
+            else if (command.equals("cd")) {
+                if (tokens.length < 2) {
+                    continue; // Skip if no directory is specified
+                }
+                String targetPath = tokens[1];
+                File directory = new File(targetPath);
+
+                if (directory.exists() && directory.isDirectory()) {
+                    // Update our shell's current working directory context
+                    System.setProperty("user.dir", directory.getAbsolutePath());
+                } else {
+                    System.out.println("cd: " + targetPath + ": No such file or directory");
+                }
+            }
+            
+            // 5. Handle the type builtin command
             else if (command.equals("type")) {
                 if (tokens.length < 2) {
                     continue;
@@ -49,7 +65,8 @@ public class Main {
                 if (commandToCheck.equals("echo") || 
                     commandToCheck.equals("exit") || 
                     commandToCheck.equals("type") ||
-                    commandToCheck.equals("pwd")) {
+                    commandToCheck.equals("pwd") ||
+                    commandToCheck.equals("cd")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String path = getPath(commandToCheck);
@@ -61,7 +78,7 @@ public class Main {
                 }
             }
             
-            // 5. Handle External Programs
+            // 6. Handle External Programs
             else {
                 String path = getPath(command);
                 if (path != null) {
@@ -72,6 +89,10 @@ public class Main {
                     }
 
                     ProcessBuilder pb = new ProcessBuilder(commandList);
+                    
+                    // Crucial: Pass our tracked directory state to the external process environment
+                    pb.directory(new File(System.getProperty("user.dir")));
+                    
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                     pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
