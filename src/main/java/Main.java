@@ -276,7 +276,7 @@ public class Main {
                 if (file.getName().startsWith(namePrefix) && !file.getName().equals(".") && !file.getName().equals("..")) {
                     String base = directoryPart + file.getName();
                     if (file.isDirectory()) {
-                        matches.add(base + "/");        // Directory completion with trailing /
+                        matches.add(base + "/");
                     } else {
                         matches.add(base);
                     }
