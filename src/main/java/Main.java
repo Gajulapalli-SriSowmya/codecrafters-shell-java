@@ -4,15 +4,16 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
-        // Loop indefinitely to handle multiple commands
         while (true) {
-            // 1. Display the prompt
             System.out.print("$ ");
+            String input = scanner.nextLine().trim();
 
-            // 2. Read the user's input
-            String input = scanner.nextLine();
+            // Handle the exit builtin command
+            if (input.equals("exit")) {
+                break;
+            }
 
-            // 3. Print the required error message format
+            // Handle unrecognized commands
             System.out.println(input + ": command not found");
         }
     }
