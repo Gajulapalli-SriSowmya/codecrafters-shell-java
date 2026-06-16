@@ -8,7 +8,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    // Keep a fast reference list of all current shell builtins
+    // Reference list of all shell builtins
     private static final Set<String> BUILTINS = new HashSet<>(Arrays.asList("exit", "echo", "type", "cd", "pwd"));
 
     public static void main(String[] args) throws Exception {
@@ -121,14 +121,15 @@ public class Main {
             if (BUILTINS.contains(testCommand)) {
                 outputText = testCommand + " is a shell builtin\n";
             } else {
-                // Check if executable exists inside the system environment path
+                // Check if executable exists and is actually executable inside the system path
                 String pathEnv = System.getenv("PATH");
                 String foundPath = null;
                 if (pathEnv != null) {
                     String[] paths = pathEnv.split(File.pathSeparator);
                     for (String path : paths) {
                         File file = new File(path, testCommand);
-                        if (file.exists() && file.isFile()) {
+                        // CRITICAL FIX: Explicitly verify that the file canExecute()
+                        if (file.exists() && file.isFile() && file.canExecute()) {
                             foundPath = file.getAbsolutePath();
                             break;
                         }
