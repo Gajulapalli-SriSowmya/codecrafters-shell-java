@@ -15,11 +15,24 @@ public class Main {
             
             // 2. Handle the echo builtin command
             else if (input.startsWith("echo ")) {
-                // Extract everything after "echo " (5 characters)
                 System.out.println(input.substring(5));
             } 
             
-            // 3. Handle unrecognized commands
+            // 3. Handle the type builtin command
+            else if (input.startsWith("type ")) {
+                String commandToCheck = input.substring(5).trim();
+                
+                // Check if the command is a known shell builtin
+                if (commandToCheck.equals("echo") || 
+                    commandToCheck.equals("exit") || 
+                    commandToCheck.equals("type")) {
+                    System.out.println(commandToCheck + " is a shell builtin");
+                } else {
+                    System.out.println(commandToCheck + ": not found");
+                }
+            }
+            
+            // 4. Handle unrecognized commands
             else {
                 System.out.println(input + ": command not found");
             }
