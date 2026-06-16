@@ -109,7 +109,8 @@ public class Main {
                     List<String> sortedMatches = new ArrayList<>(uniqueMatches);
                     Collections.sort(sortedMatches);
 
-                    if (prefix.isEmpty() && sortedMatches.size() > 1) {
+                    // FIX: Handle empty trailing argument prefix completion aggressively 
+                    if (prefix.isEmpty() && !sortedMatches.isEmpty()) {
                         String primaryCandidate = null;
                         int validDirsCount = 0;
                         for (String match : sortedMatches) {
