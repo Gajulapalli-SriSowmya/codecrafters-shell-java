@@ -15,7 +15,7 @@ public class Main {
                 continue;
             }
 
-            // Cleanly split the input by any whitespace into a command and its arguments
+            // Split the input into command and its arguments
             String[] tokens = input.split("\\s+");
             String command = tokens[0];
 
@@ -26,7 +26,6 @@ public class Main {
             
             // 2. Handle the echo builtin command
             else if (command.equals("echo")) {
-                // Reconstruct the echo string omitting the command itself
                 List<String> echoArgs = new ArrayList<>();
                 for (int i = 1; i < tokens.length; i++) {
                     echoArgs.add(tokens[i]);
@@ -34,7 +33,13 @@ public class Main {
                 System.out.println(String.join(" ", echoArgs));
             } 
             
-            // 3. Handle the type builtin command
+            // 3. Handle the pwd builtin command (The new addition)
+            else if (command.equals("pwd")) {
+                // System.getProperty("user.dir") fetches the absolute path of the current directory
+                System.out.println(System.getProperty("user.dir"));
+            }
+            
+            // 4. Handle the type builtin command
             else if (command.equals("type")) {
                 if (tokens.length < 2) {
                     continue;
@@ -43,7 +48,8 @@ public class Main {
                 
                 if (commandToCheck.equals("echo") || 
                     commandToCheck.equals("exit") || 
-                    commandToCheck.equals("type")) {
+                    commandToCheck.equals("type") ||
+                    commandToCheck.equals("pwd")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String path = getPath(commandToCheck);
@@ -55,12 +61,11 @@ public class Main {
                 }
             }
             
-            // 4. Handle External Programs (The fix for this stage)
+            // 5. Handle External Programs
             else {
                 String path = getPath(command);
                 if (path != null) {
                     List<String> commandList = new ArrayList<>();
-                    // Pass the command name itself as Arg #0 (avoids full path mismatches)
                     commandList.add(command); 
                     for (int i = 1; i < tokens.length; i++) {
                         commandList.add(tokens[i]);
@@ -80,7 +85,6 @@ public class Main {
         }
     }
 
-    // Safely locates the binary path inside the PATH environment variable
     private static String getPath(String command) {
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) return null;
