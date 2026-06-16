@@ -40,7 +40,7 @@ public class Main {
         String redirectFile = null;
         boolean shouldRedirectStdout = false;
         boolean shouldRedirectStderr = false;
-        boolean isAppend = false; // Tracks if redirection should append contents
+        boolean isAppend = false; 
 
         // 1. Parse tokens and extract redirection operators (>, 1>, 2>, >>, 1>>)
         for (int i = 0; i < tokens.size(); i++) {
@@ -84,7 +84,7 @@ public class Main {
             return;
         }
 
-        // 2. Ensure target redirection file is initialized/created
+        // 2. Ensure target redirection file is initialized/created safely
         File targetFile = null;
         if (redirectFile != null) {
             targetFile = new File(redirectFile);
@@ -219,7 +219,6 @@ public class Main {
         pb.directory(new File(System.getProperty("user.dir")));
 
         if (shouldRedirectStdout && targetFile != null) {
-            // Check whether to use appendTo or to (overwrite) mode
             if (isAppend) {
                 pb.redirectOutput(ProcessBuilder.Redirect.appendTo(targetFile));
             } else {
@@ -248,7 +247,7 @@ public class Main {
     }
 
     /**
-     * Helper to write raw content safely to a File with append flag support
+     * Helper to write content safely to a File supporting append mechanics
      */
     private static void writeOutputFile(String content, File outputFile, boolean append) {
         try {
