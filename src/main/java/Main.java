@@ -47,7 +47,6 @@ public class Main {
                     boolean isFilenameCompletion = currentInput.contains(" ");
 
                     if (isFilenameCompletion) {
-                        // --- NESTED FILENAME COMPLETION MODE ---
                         int lastSpaceIdx = currentInput.lastIndexOf(' ');
                         String pathAndPrefix = currentInput.substring(lastSpaceIdx + 1);
                         
@@ -74,7 +73,6 @@ public class Main {
                             }
                         }
                     } else {
-                        // --- COMMAND COMPLETION MODE ---
                         prefix = currentInput.trim();
                         
                         for (String builtin : BUILTINS) {
@@ -107,7 +105,6 @@ public class Main {
                     Collections.sort(sortedMatches);
 
                     if (sortedMatches.size() == 1) {
-                        // Exactly ONE match -> autocomplete
                         String matchedItem = sortedMatches.get(0);
                         String remainingCompletion = matchedItem.substring(prefix.length()) + " ";
                         
@@ -117,7 +114,6 @@ public class Main {
                         inputBuffer.append(remainingCompletion);
                         tabCount = 0; 
                     } else if (sortedMatches.size() > 1) {
-                        // MULTIPLE matches
                         if (tabCount == 1) {
                             System.out.print("\u0007");
                             System.out.flush();
