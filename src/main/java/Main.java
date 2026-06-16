@@ -41,22 +41,21 @@ public class Main {
                     lastTabInput = currentInput;
                 }
 
-                if (!currentInput.isEmpty()) {
+                if (!currentInput.trim().isEmpty() || currentInput.endsWith(" ")) {
                     Set<String> uniqueMatches = new HashSet<>();
                     String prefix = "";
                     
-                    // We are completing a filename/argument if there's a space present anywhere
+                    // We are doing filename completion if there is a space in the input
                     boolean isFilenameCompletion = currentInput.contains(" ");
                     File targetedSearchDir = null;
 
                     if (isFilenameCompletion) {
                         targetedSearchDir = new File(System.getProperty("user.dir"));
                         
-                        // Extract everything after the first space (the arguments portion)
-                        int firstSpaceIdx = currentInput.indexOf(' ');
-                        String argsPart = currentInput.substring(firstSpaceIdx + 1);
+                        // Get the string after the last space that isn't a trailing space of a previous argument
+                        int lastSpaceIdx = currentInput.lastIndexOf(' ');
+                        String argsPart = currentInput.substring(lastSpaceIdx + 1);
                         
-                        // If there are subdirectories typed, locate them
                         if (argsPart.contains("/")) {
                             int lastSlashIdx = argsPart.lastIndexOf('/');
                             String dirPart = argsPart.substring(0, lastSlashIdx + 1);
@@ -71,6 +70,10 @@ public class Main {
                             if (files != null) {
                                 for (File f : files) {
                                     if (f.getName().startsWith(prefix)) {
+                                        // Skip hidden files/directories unless explicitly requested
+                                        if (f.getName().startsWith(".") && !prefix.startsWith(".")) {
+                                            continue;
+                                        }
                                         uniqueMatches.add(f.getName());
                                     }
                                 }
