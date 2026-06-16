@@ -29,30 +29,50 @@ public class Main {
             char c = (char) rawByte;
 
             if (c == '\t') {
-                // 1. Intercept the literal TAB byte immediately
                 String currentInput = inputBuffer.toString();
                 String trimmed = currentInput.trim();
                 
                 if (!trimmed.isEmpty()) {
-                    List<String> matches = new ArrayList<>();
+                    // Collect matching candidates from BOTH builtins and system PATH executables
+                    Set<String> uniqueMatches = new HashSet<>();
+                    
+                    // 1. Check Builtins
                     for (String builtin : BUILTINS) {
                         if (builtin.startsWith(trimmed)) {
-                            matches.add(builtin);
+                            uniqueMatches.add(builtin);
                         }
                     }
                     
-                    Collections.sort(matches);
+                    // 2. Scan PATH environment variable directories
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        String[] paths = pathEnv.split(File.pathSeparator);
+                        for (String path : paths) {
+                            File dir = new File(path);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File f : files) {
+                                        if (f.isFile() && f.canExecute() && f.getName().startsWith(trimmed)) {
+                                            uniqueMatches.add(f.getName());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    List<String> sortedMatches = new ArrayList<>(uniqueMatches);
+                    Collections.sort(sortedMatches);
 
-                    if (matches.size() == 1) {
-                        String matchedBuiltin = matches.get(0);
-                        // Calculate only the missing characters (e.g., "ech" -> "o ")
-                        String remainingCompletion = matchedBuiltin.substring(trimmed.length()) + " ";
+                    // If there's exactly one unique matching command, autocomplete it!
+                    if (sortedMatches.size() == 1) {
+                        String matchedCommand = sortedMatches.get(0);
+                        String remainingCompletion = matchedCommand.substring(trimmed.length()) + " ";
                         
-                        // 2. Print ONLY the missing characters to standard output
                         System.out.print(remainingCompletion);
                         System.out.flush();
                         
-                        // 3. Keep our internal command buffer updated
                         inputBuffer.append(remainingCompletion);
                     }
                 }
@@ -68,7 +88,6 @@ public class Main {
                 System.out.print("$ ");
                 System.out.flush();
             } else {
-                // Keep building the line as the user types
                 inputBuffer.append(c);
                 System.out.print(c);
                 System.out.flush();
