@@ -42,13 +42,14 @@ public class Main {
         boolean shouldRedirectStderr = false;
         boolean isAppend = false; 
 
-        // 1. Parse tokens and extract redirection operators (>, 1>, 2>, >>, 1>>)
+        // 1. Parse tokens and extract redirection operators (>, 1>, 2>, >>, 1>>, 2>>)
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStdout = true;
+                    shouldRedirectStderr = false;
                     isAppend = false;
                     i++; 
                 } else {
@@ -59,6 +60,7 @@ public class Main {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStdout = true;
+                    shouldRedirectStderr = false;
                     isAppend = true;
                     i++; 
                 } else {
@@ -68,8 +70,20 @@ public class Main {
             } else if (token.equals("2>")) {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
+                    shouldRedirectStdout = false;
                     shouldRedirectStderr = true;
                     isAppend = false;
+                    i++; 
+                } else {
+                    System.err.println("shell: syntax error near unexpected token 'newline'");
+                    return;
+                }
+            } else if (token.equals("2>>")) {
+                if (i + 1 < tokens.size()) {
+                    redirectFile = tokens.get(i + 1);
+                    shouldRedirectStdout = false;
+                    shouldRedirectStderr = true;
+                    isAppend = true;
                     i++; 
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
@@ -227,7 +241,11 @@ public class Main {
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         } else if (shouldRedirectStderr && targetFile != null) {
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectError(ProcessBuilder.Redirect.to(targetFile));
+            if (isAppend) {
+                pb.redirectError(ProcessBuilder.Redirect.appendTo(targetFile));
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.to(targetFile));
+            }
         } else {
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
@@ -247,7 +265,7 @@ public class Main {
     }
 
     /**
-     * Helper to write content safely to a File supporting append mechanics
+     * Helper to write content safely to a File supporting append or truncate mechanics
      */
     private static void writeOutputFile(String content, File outputFile, boolean append) {
         try {
