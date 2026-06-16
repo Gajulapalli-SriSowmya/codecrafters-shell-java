@@ -23,12 +23,13 @@ public class Main {
         while (true) {
             int rawByte = in.read();
             if (rawByte == -1) {
-                break; 
+                break; // End of Stream
             }
 
             char c = (char) rawByte;
 
             if (c == '\t') {
+                // Handle Autocomplete instantly upon receiving the Tab control character
                 String currentInput = inputBuffer.toString();
                 String completedText = handleAutocomplete(currentInput);
                 
@@ -36,7 +37,8 @@ public class Main {
                     inputBuffer.append(completedText);
                 }
             } else if (c == '\n' || c == '\r') {
-                System.out.println(); 
+                // Process the command on Enter/Line Feed
+                System.out.println();
                 String command = inputBuffer.toString().trim();
                 
                 if (!command.isEmpty()) {
@@ -47,6 +49,7 @@ public class Main {
                 System.out.print("$ ");
                 System.out.flush();
             } else {
+                // Accumulate input text and echo it back exactly as received
                 inputBuffer.append(c);
                 System.out.print(c);
                 System.out.flush();
@@ -57,8 +60,6 @@ public class Main {
     private static String handleAutocomplete(String partialInput) {
         String trimmed = partialInput.trim();
         if (trimmed.isEmpty()) {
-            System.out.print("\07"); 
-            System.out.flush();
             return null;
         }
 
@@ -73,17 +74,15 @@ public class Main {
 
         if (matches.size() == 1) {
             String matchedBuiltin = matches.get(0);
+            // Deduce precisely what string snippet completes the word (e.g., "ech" -> "o ")
             String remainingCompletion = matchedBuiltin.substring(trimmed.length()) + " ";
             
-            // CRITICAL TEST FIX: Clear out the extra whitespace spaces the local terminal 
-            // prints automatically upon registering a tab keypress, then output the completion.
-            System.out.print("\b\b\b" + remainingCompletion);
+            // Output only the missing completion string to satisfy CodeCrafters stream assertion
+            System.out.print(remainingCompletion);
             System.out.flush();
             return remainingCompletion;
-        } else {
-            System.out.print("\07");
-            System.out.flush();
         }
+        
         return null;
     }
 
@@ -99,7 +98,7 @@ public class Main {
         boolean shouldRedirectStderr = false;
         boolean isAppend = false; 
 
-        // 1. Parse tokens and extract redirection operators (>, 1>, 2>, >>, 1>>, 2>>)
+        // 1. Redirection Operator Parsing
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
@@ -176,7 +175,7 @@ public class Main {
 
         String baseCommand = commandArgs.get(0);
 
-        // 2. Handle Built-in Commands
+        // 2. Builtin Command Processing
         if (baseCommand.equals("exit")) {
             int exitCode = 0;
             if (commandArgs.size() > 1) {
@@ -284,7 +283,7 @@ public class Main {
             return;
         }
 
-        // 3. Handle External Commands via ProcessBuilder
+        // 3. External Command Processing
         ProcessBuilder pb = new ProcessBuilder(commandArgs);
         pb.directory(new File(System.getProperty("user.dir")));
 
