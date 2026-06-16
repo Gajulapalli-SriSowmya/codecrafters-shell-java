@@ -28,7 +28,7 @@ public class Main {
     }
 
     private static void executeCommand(String input) {
-        // 1. Parse tokens while respecting single and double quotes
+        // 1. Parse tokens while respecting quotes and backslashes
         List<String> tokens = parseArguments(input);
         if (tokens.isEmpty()) {
             return;
@@ -38,7 +38,7 @@ public class Main {
         String redirectFile = null;
         boolean shouldRedirect = false;
 
-        // 2. Separate executable arguments from redirection operator
+        // 2. Separate executable arguments from redirection operators
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
@@ -61,7 +61,7 @@ public class Main {
 
         String baseCommand = commandArgs.get(0);
 
-        // 3. Handle Built-ins (e.g., echo)
+        // 3. Handle Built-in Commands (echo, cd, pwd, etc.)
         if (baseCommand.equals("echo")) {
             StringBuilder sb = new StringBuilder();
             for (int i = 1; i < commandArgs.size(); i++) {
@@ -79,13 +79,67 @@ public class Main {
                 System.out.println(outputText);
             }
             return;
+            
+        } else if (baseCommand.equals("cd")) {
+            // Implement cd built-in navigation
+            String targetPath = "~"; 
+            if (commandArgs.size() > 1) {
+                targetPath = commandArgs.get(1);
+            }
+
+            // Handle home directory shortcuts if requested
+            if (targetPath.equals("~")) {
+                targetPath = System.getenv("HOME");
+                if (targetPath == null) {
+                    targetPath = System.getProperty("user.home");
+                }
+            }
+
+            File targetDir = new File(targetPath);
+            // If it's relative, resolve it against the shell's current working directory
+            if (!targetDir.isAbsolute()) {
+                targetDir = new File(System.getProperty("user.dir"), targetPath);
+            }
+
+            if (targetDir.exists() && targetDir.isDirectory()) {
+                try {
+                    // Canonical path resolves updates like '.' and '..' cleanly
+                    System.setProperty("user.dir", targetDir.getCanonicalPath());
+                } catch (IOException e) {
+                    System.setProperty("user.dir", targetDir.getAbsolutePath());
+                }
+            } else {
+                System.out.println("cd: " + targetPath + ": No such file or directory");
+            }
+            return;
+            
+        } else if (baseCommand.equals("pwd")) {
+            String currentDir = System.getProperty("user.dir");
+            if (shouldRedirect && redirectFile != null) {
+                try {
+                    java.nio.file.Files.writeString(java.nio.file.Path.of(redirectFile), currentDir + "\n");
+                } catch (IOException e) {
+                    System.err.println("shell: " + e.getMessage());
+                }
+            } else {
+                System.out.println(currentDir);
+            }
+            return;
         }
 
         // 4. Handle External Commands via ProcessBuilder
         ProcessBuilder pb = new ProcessBuilder(commandArgs);
+        
+        // Ensure the external command runs inside our tracked working directory context
+        pb.directory(new File(System.getProperty("user.dir")));
 
         if (shouldRedirect && redirectFile != null) {
             File outputFile = new File(redirectFile);
+            // Handle relative redirection paths correctly
+            if (!outputFile.isAbsolute()) {
+                outputFile = new File(System.getProperty("user.dir"), redirectFile);
+            }
+            
             File parent = outputFile.getParentFile();
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
@@ -106,8 +160,7 @@ public class Main {
     }
 
     /**
-     * Helper method to parse input strings into separate argument tokens
-     * while accurately respecting single quotes, double quotes, and backslashes.
+     * Tokenizer helper that parses strings into arguments while respecting quotes and escapes.
      */
     private static List<String> parseArguments(String input) {
         List<String> tokens = new ArrayList<>();
@@ -124,7 +177,6 @@ public class Main {
                 currentToken.append(c);
                 escaped = false;
             } else if (c == '\\' && !inSingleQuotes) {
-                // If we are in double quotes, backslash only escapes specific characters
                 if (inDoubleQuotes) {
                     if (i + 1 < input.length() && (input.charAt(i + 1) == '"' || input.charAt(i + 1) == '\\' || input.charAt(i + 1) == '$' || input.charAt(i + 1) == '\n')) {
                         escaped = true;
