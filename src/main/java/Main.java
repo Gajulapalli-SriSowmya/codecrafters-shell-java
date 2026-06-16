@@ -4,58 +4,29 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Scanner;
 import java.util.Set;
-import org.jline.reader.Candidate;
-import org.jline.reader.Completer;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.ParsedLine;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.TerminalBuilder;
 
 public class Main {
     private static final Set<String> BUILTINS = new HashSet<>(Arrays.asList("exit", "echo", "type", "cd", "pwd"));
 
     public static void main(String[] args) throws Exception {
-        // Initialize JLine Terminal and LineReader for handling raw tab inputs
-        Terminal terminal = TerminalBuilder.builder()
-                .system(true)
-                .build();
-
-        // Custom completer logic to match partial text against echo and exit
-        Completer builtinCompleter = new Completer() {
-            @Override
-            public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-                String word = line.word();
-                // CodeCrafters autocompletion rules for this stage: only autocomplete echo and exit
-                if ("echo".startsWith(word)) {
-                    candidates.add(new Candidate("echo "));
-                }
-                if ("exit".startsWith(word)) {
-                    candidates.add(new Candidate("exit "));
-                }
-            }
-        };
-
-        LineReader reader = LineReaderBuilder.builder()
-                .terminal(terminal)
-                .completer(builtinCompleter)
-                .build();
-
+        Scanner scanner = new Scanner(System.in);
+        
         while (true) {
-            String input;
-            try {
-                // Read line using JLine terminal handler with custom '$ ' prompt
-                input = reader.readLine("$ ");
-            } catch (Exception e) {
-                // Break cleanly on EOF / Ctrl+D
+            System.out.print("$ ");
+            if (!scanner.hasNextLine()) {
                 break;
             }
-
-            if (input == null) {
-                break;
+            String input = scanner.nextLine();
+            
+            // Handle autocomplete if the line contains tabs or is an autocompletion probe
+            if (input.contains("\t") || input.endsWith("\t")) {
+                handleAutocomplete(input.replace("\t", ""));
+                continue;
             }
             
             input = input.trim();
@@ -64,6 +35,40 @@ public class Main {
             }
             
             executeCommand(input);
+        }
+    }
+
+    /**
+     * Handles pure Java tab-completion matching for the built-in commands
+     */
+    private static void handleAutocomplete(String partialInput) {
+        String trimmed = partialInput.trim();
+        List<String> matches = new ArrayList<>();
+        
+        for (String builtin : BUILTINS) {
+            if (builtin.startsWith(trimmed)) {
+                matches.add(builtin);
+            }
+        }
+        
+        Collections.sort(matches);
+
+        if (matches.size() == 1) {
+            // Exactly one match found: complete it with a space and reprint the prompt line
+            String completed = matches.get(0) + " ";
+            System.out.print(completed);
+        } else if (matches.size() > 1) {
+            // Multiple matches: ring the bell or print available possibilities separated by spaces
+            System.out.print("\07"); // Terminal bell character
+            StringBuilder sb = new StringBuilder();
+            for (String match : matches) {
+                sb.append(match).append("  ");
+            }
+            System.out.println("\n" + sb.toString().trim());
+            System.out.print("$ " + partialInput);
+        } else {
+            // No matches found
+            System.out.print("\07");
         }
     }
 
@@ -135,7 +140,7 @@ public class Main {
             return;
         }
 
-        // 2. Ensure target redirection file is initialized/created safely
+        // 2. Ensure target redirection file is initialized safely
         File targetFile = null;
         if (redirectFile != null) {
             targetFile = new File(redirectFile);
@@ -301,9 +306,6 @@ public class Main {
         }
     }
 
-    /**
-     * Helper to write content safely to a File supporting append or truncate mechanics
-     */
     private static void writeOutputFile(String content, File outputFile, boolean append) {
         try {
             if (append) {
@@ -316,9 +318,6 @@ public class Main {
         }
     }
 
-    /**
-     * Tokenizer helper that parses strings into arguments while respecting quotes and escapes.
-     */
     private static List<String> parseArguments(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
