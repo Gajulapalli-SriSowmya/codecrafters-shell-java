@@ -1,3 +1,4 @@
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,7 +34,6 @@ public class Main {
                 String trimmed = currentInput.trim();
                 
                 if (!trimmed.isEmpty()) {
-                    // Collect matching candidates from BOTH builtins and system PATH executables
                     Set<String> uniqueMatches = new HashSet<>();
                     
                     // 1. Check Builtins
@@ -46,14 +46,17 @@ public class Main {
                     // 2. Scan PATH environment variable directories
                     String pathEnv = System.getenv("PATH");
                     if (pathEnv != null) {
-                        String[] paths = pathEnv.split(File.pathSeparator);
+                        // CRITICAL FIX: CodeCrafters environment always uses Linux-style ':' 
+                        // even if running the test harness locally on Windows.
+                        String[] paths = pathEnv.split(":");
                         for (String path : paths) {
+                            if (path.isEmpty()) continue;
                             File dir = new File(path);
                             if (dir.exists() && dir.isDirectory()) {
                                 File[] files = dir.listFiles();
                                 if (files != null) {
                                     for (File f : files) {
-                                        if (f.isFile() && f.canExecute() && f.getName().startsWith(trimmed)) {
+                                        if (f.isFile() && f.getName().startsWith(trimmed)) {
                                             uniqueMatches.add(f.getName());
                                         }
                                     }
@@ -65,8 +68,8 @@ public class Main {
                     List<String> sortedMatches = new ArrayList<>(uniqueMatches);
                     Collections.sort(sortedMatches);
 
-                    // If there's exactly one unique matching command, autocomplete it!
                     if (sortedMatches.size() == 1) {
+                        // Exactly 1 match found -> Autocomplete instantly
                         String matchedCommand = sortedMatches.get(0);
                         String remainingCompletion = matchedCommand.substring(trimmed.length()) + " ";
                         
@@ -74,7 +77,28 @@ public class Main {
                         System.out.flush();
                         
                         inputBuffer.append(remainingCompletion);
+                    } else if (sortedMatches.size() > 1) {
+                        // Multiple matches found -> Find the longest common prefix
+                        String commonPrefix = findLongestCommonPrefix(sortedMatches);
+                        if (commonPrefix.length() > trimmed.length()) {
+                            String partialCompletion = commonPrefix.substring(trimmed.length());
+                            System.out.print(partialCompletion);
+                            System.out.flush();
+                            inputBuffer.append(partialCompletion);
+                        } else {
+                            // Stage behavior requirement: alert or handle multiple options
+                            System.out.print("\u0007"); 
+                            System.out.flush();
+                        }
+                    } else {
+                        // No match -> Ring terminal bell
+                        System.out.print("\u0007");
+                        System.out.flush();
                     }
+                } else {
+                    // Empty prompt tab -> Ring terminal bell
+                    System.out.print("\u0007");
+                    System.out.flush();
                 }
             } else if (c == '\n' || c == '\r') {
                 System.out.println();
@@ -93,6 +117,18 @@ public class Main {
                 System.out.flush();
             }
         }
+    }
+
+    private static String findLongestCommonPrefix(List<String> strs) {
+        if (strs == null || strs.isEmpty()) return "";
+        String prefix = strs.get(0);
+        for (int i = 1; i < strs.size(); i++) {
+            while (strs.get(i).indexOf(prefix) != 0) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+                if (prefix.isEmpty()) return "";
+            }
+        }
+        return prefix;
     }
 
     private static void executeCommand(String input) {
@@ -265,10 +301,10 @@ public class Main {
                 String pathEnv = System.getenv("PATH");
                 String foundPath = null;
                 if (pathEnv != null) {
-                    String[] paths = pathEnv.split(File.pathSeparator);
+                    String[] paths = pathEnv.split(":");
                     for (String path : paths) {
                         File file = new File(path, testCommand);
-                        if (file.exists() && file.isFile() && file.canExecute()) {
+                        if (file.exists() && file.isFile()) {
                             foundPath = file.getAbsolutePath();
                             break;
                         }
@@ -285,7 +321,7 @@ public class Main {
             if (shouldRedirectStdout && targetFile != null) {
                 writeOutputFile(outputText, targetFile, isAppend);
             } else {
-                System.out.print(outputText);
+                System.print(outputText);
             }
             return;
         }
@@ -382,3 +418,5 @@ public class Main {
         return tokens;
     }
 }
+
+```
