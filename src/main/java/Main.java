@@ -41,20 +41,19 @@ public class Main {
                     lastTabInput = currentInput;
                 }
 
-                if (!currentInput.trim().isEmpty() || currentInput.endsWith(" ")) {
+                if (!currentInput.isEmpty()) {
                     Set<String> uniqueMatches = new HashSet<>();
                     String prefix = "";
                     
-                    // We are doing filename completion if there is a space in the input
                     boolean isFilenameCompletion = currentInput.contains(" ");
                     File targetedSearchDir = null;
 
                     if (isFilenameCompletion) {
                         targetedSearchDir = new File(System.getProperty("user.dir"));
                         
-                        // Get the string after the last space that isn't a trailing space of a previous argument
-                        int lastSpaceIdx = currentInput.lastIndexOf(' ');
-                        String argsPart = currentInput.substring(lastSpaceIdx + 1);
+                        // Split by spaces to find the actual argument prefix
+                        String[] parts = currentInput.split(" ", -1);
+                        String argsPart = parts[parts.length - 1];
                         
                         if (argsPart.contains("/")) {
                             int lastSlashIdx = argsPart.lastIndexOf('/');
@@ -69,11 +68,12 @@ public class Main {
                             File[] files = targetedSearchDir.listFiles();
                             if (files != null) {
                                 for (File f : files) {
-                                    if (f.getName().startsWith(prefix)) {
-                                        // Skip hidden files/directories unless explicitly requested
-                                        if (f.getName().startsWith(".") && !prefix.startsWith(".")) {
-                                            continue;
+                                    // If prefix is empty, don't match hidden files, but match valid visible files/dirs
+                                    if (prefix.isEmpty()) {
+                                        if (!f.getName().startsWith(".")) {
+                                            uniqueMatches.add(f.getName());
                                         }
+                                    } else if (f.getName().startsWith(prefix)) {
                                         uniqueMatches.add(f.getName());
                                     }
                                 }
