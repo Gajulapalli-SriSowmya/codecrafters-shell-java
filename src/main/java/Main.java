@@ -124,7 +124,6 @@ public class Main {
 
         if (matches.size() == 1) {
             String completion = matches.get(0);
-            // Do NOT add space if it's a directory (ends with /)
             String toAppend = completion.endsWith("/") ? completion : completion + " ";
             applyCompletion(inputBuilder, currentInput, lastSpace, prefix, toAppend);
             resetTabState();
@@ -158,7 +157,7 @@ public class Main {
 
         if (prefix.equals(lastTabPrefix) && matches.equals(lastTabMatches)) {
             System.out.print("\n");
-            for (int i = 0; i < matches.size(); i) {
+            for (int i = 0; i < matches.size(); i++) {
                 if (i > 0) {
                     System.out.print("  ");
                 }
@@ -277,7 +276,7 @@ public class Main {
                 if (file.getName().startsWith(namePrefix) && !file.getName().equals(".") && !file.getName().equals("..")) {
                     String base = directoryPart + file.getName();
                     if (file.isDirectory()) {
-                        matches.add(base + "/");        // ← Append trailing / for directories
+                        matches.add(base + "/");        // Directory completion with trailing /
                     } else {
                         matches.add(base);
                     }
@@ -290,7 +289,6 @@ public class Main {
         return sortedMatches;
     }
 
-    // === Rest of your methods remain unchanged ===
     private static void executeEcho(ParsedCommand parsed) throws Exception {
         ensureBuiltinStderrTargetExists(parsed);
         PrintStream out = getStdoutStream(parsed);
