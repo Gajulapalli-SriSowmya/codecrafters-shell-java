@@ -8,7 +8,6 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    // Reference list of all shell builtins
     private static final Set<String> BUILTINS = new HashSet<>(Arrays.asList("exit", "echo", "type", "cd", "pwd"));
 
     public static void main(String[] args) throws Exception {
@@ -30,7 +29,6 @@ public class Main {
     }
 
     private static void executeCommand(String input) {
-        // 1. Parse tokens while respecting quotes and backslashes
         List<String> tokens = parseArguments(input);
         if (tokens.isEmpty()) {
             return;
@@ -41,14 +39,14 @@ public class Main {
         boolean shouldRedirectStdout = false;
         boolean shouldRedirectStderr = false;
 
-        // 2. Separate executable arguments from redirection operators (>, 1>, 2>)
+        // 1. Parse tokens and extract redirection operators
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStdout = true;
-                    i++; // Skip filename token
+                    i++; 
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
                     return;
@@ -57,7 +55,7 @@ public class Main {
                 if (i + 1 < tokens.size()) {
                     redirectFile = tokens.get(i + 1);
                     shouldRedirectStderr = true;
-                    i++; // Skip filename token
+                    i++; 
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
                     return;
@@ -71,9 +69,30 @@ public class Main {
             return;
         }
 
+        // 2. CRITICAL FIX: Always ensure the target redirection file is initialized/created
+        File targetFile = null;
+        if (redirectFile != null) {
+            targetFile = new File(redirectFile);
+            if (!targetFile.isAbsolute()) {
+                targetFile = new File(System.getProperty("user.dir"), redirectFile);
+            }
+            File parent = targetFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            // Touch/create the file immediately if it doesn't exist yet (standard shell behavior)
+            try {
+                if (!targetFile.exists()) {
+                    targetFile.createNewFile();
+                }
+            } catch (IOException e) {
+                System.err.println("shell: " + e.getMessage());
+            }
+        }
+
         String baseCommand = commandArgs.get(0);
 
-        // 3. Handle Built-in Commands (exit, echo, cd, pwd, type)
+        // 3. Handle Built-in Commands
         if (baseCommand.equals("exit")) {
             int exitCode = 0;
             if (commandArgs.size() > 1) {
@@ -93,8 +112,11 @@ public class Main {
             }
             String outputText = sb.toString();
             
-            // echo writes to stdout normally, so we only divert if redirecting stdout
-            writeOutput(outputText + "\n", shouldRedirectStdout, redirectFile);
+            if (shouldRedirectStdout && targetFile != null) {
+                writeOutputFile(outputText + "\n", targetFile);
+            } else {
+                System.out.println(outputText);
+            }
             return;
             
         } else if (baseCommand.equals("cd")) {
@@ -123,9 +145,8 @@ public class Main {
                 }
             } else {
                 String errMessage = "cd: " + targetPath + ": No such file or directory\n";
-                // If cd fails and stderr is redirected, send it to the file
-                if (shouldRedirectStderr && redirectFile != null) {
-                    writeOutputFile(errMessage, redirectFile);
+                if (shouldRedirectStderr && targetFile != null) {
+                    writeOutputFile(errMessage, targetFile);
                 } else {
                     System.out.print(errMessage);
                 }
@@ -134,7 +155,11 @@ public class Main {
             
         } else if (baseCommand.equals("pwd")) {
             String currentDir = System.getProperty("user.dir");
-            writeOutput(currentDir + "\n", shouldRedirectStdout, redirectFile);
+            if (shouldRedirectStdout && targetFile != null) {
+                writeOutputFile(currentDir + "\n", targetFile);
+            } else {
+                System.out.println(currentDir);
+            }
             return;
 
         } else if (baseCommand.equals("type")) {
@@ -167,7 +192,11 @@ public class Main {
                 }
             }
 
-            writeOutput(outputText, shouldRedirectStdout, redirectFile);
+            if (shouldRedirectStdout && targetFile != null) {
+                writeOutputFile(outputText, targetFile);
+            } else {
+                System.out.print(outputText);
+            }
             return;
         }
 
@@ -175,20 +204,6 @@ public class Main {
         ProcessBuilder pb = new ProcessBuilder(commandArgs);
         pb.directory(new File(System.getProperty("user.dir")));
 
-        // Setup File paths properly if any redirection is active
-        File targetFile = null;
-        if (redirectFile != null) {
-            targetFile = new File(redirectFile);
-            if (!targetFile.isAbsolute()) {
-                targetFile = new File(System.getProperty("user.dir"), redirectFile);
-            }
-            File parent = targetFile.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
-        }
-
-        // Apply redirection channels matching the operators captured
         if (shouldRedirectStdout && targetFile != null) {
             pb.redirectOutput(ProcessBuilder.Redirect.to(targetFile));
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
@@ -205,8 +220,8 @@ public class Main {
             process.waitFor();
         } catch (IOException | InterruptedException e) {
             String missingCmdErr = baseCommand + ": command not found\n";
-            if (shouldRedirectStderr && redirectFile != null) {
-                writeOutputFile(missingCmdErr, redirectFile);
+            if (shouldRedirectStderr && targetFile != null) {
+                writeOutputFile(missingCmdErr, targetFile);
             } else {
                 System.out.print(missingCmdErr);
             }
@@ -214,29 +229,10 @@ public class Main {
     }
 
     /**
-     * Helper to write output strings to console or to file for standard output redirection
+     * Helper to write string content safely to a File object
      */
-    private static void writeOutput(String content, boolean shouldRedirect, String redirectFile) {
-        if (shouldRedirect && redirectFile != null) {
-            writeOutputFile(content, redirectFile);
-        } else {
-            System.out.print(content);
-        }
-    }
-
-    /**
-     * Helper to write raw content to a file cleanly
-     */
-    private static void writeOutputFile(String content, String redirectFile) {
+    private static void writeOutputFile(String content, File outputFile) {
         try {
-            File outputFile = new File(redirectFile);
-            if (!outputFile.isAbsolute()) {
-                outputFile = new File(System.getProperty("user.dir"), redirectFile);
-            }
-            File parent = outputFile.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
             java.nio.file.Files.writeString(outputFile.toPath(), content);
         } catch (IOException e) {
             System.err.print("shell: " + e.getMessage());
