@@ -8,60 +8,67 @@ import java.util.stream.Stream;
 
 public class ShellCompletion {
 
+    /**
+     * Processes the current command line input when the user hits TAB.
+     * 
+     * @param currentInput The full line typed by the user so far (e.g., "cat path/to/f")
+     * @return The updated command line if a unique match is found, or the original input.
+     */
     public static String handleTabCompletion(String currentInput) {
-        // 1. Isolate the last argument/token the user is typing
+        // 1. Isolate the last argument/token the user is currently typing
         int lastSpaceIdx = currentInput.lastIndexOf(' ');
-        String prefixText = (lastSpaceIdx == -1) ? "" : currentInput.substring(0, lastSpaceIdx + 1);
+        String commandPrefix = (lastSpaceIdx == -1) ? "" : currentInput.substring(0, lastSpaceIdx + 1);
         String partialWord = (lastSpaceIdx == -1) ? currentInput : currentInput.substring(lastSpaceIdx + 1);
 
         String dirPathString;
-        String prefix;
+        String filePrefix;
 
-        // 2. Determine the target directory and the matching prefix
+        // 2. Split the partial word at the last '/' character
         if (partialWord.contains("/")) {
             int lastSlashIdx = partialWord.lastIndexOf('/');
             // Everything up to and including the last '/' is the directory path
             dirPathString = partialWord.substring(0, lastSlashIdx + 1);
             // Everything after it is the prefix to match
-            prefix = partialWord.substring(lastSlashIdx + 1);
+            filePrefix = partialWord.substring(lastSlashIdx + 1);
         } else {
-            // No slash means we look in the current working directory
+            // No slash means we search the current working directory
             dirPathString = "";
-            prefix = partialWord;
+            filePrefix = partialWord;
         }
 
-        // Resolve the directory relative to the current working directory
+        // 3. Resolve the target directory path relative to the current working directory
+        // If dirPathString is empty, default to "." (current directory)
         Path searchDir = Paths.get(dirPathString.isEmpty() ? "." : dirPathString);
 
-        // 3. Ensure the target directory actually exists and is a directory
+        // If the directory doesn't exist or isn't a directory, we can't complete anything
         if (!Files.isDirectory(searchDir)) {
-            return currentInput; 
-        }
-
-        try (Stream<Path> stream = Files.list(searchDir)) {
-            // 4. Find all files/folders in that directory that start with the prefix
-            List<String> matches = stream
-                    .map(p -> p.getFileName().toString())
-                    .filter(name -> name.startsWith(prefix))
-                    .collect(Collectors.toList());
-
-            // 5. If exactly ONE match is found, perform the completion
-            if (matches.size() == 1) {
-                String matchedName = matches.get(0);
-                
-                // Reconstruct the full path replacement
-                String completedWord = dirPathString + matchedName;
-                
-                // Return the complete updated command line + trailing space
-                return prefixText + completedWord + " ";
-            }
-
-        } catch (IOException e) {
-            // Fallback safely if directory reading fails (e.g., permission issues)
             return currentInput;
         }
 
-        // Return unchanged if there are 0 or multiple matches
+        try (Stream<Path> stream = Files.list(searchDir)) {
+            // 4. Find all files/folders inside the directory that start with the prefix
+            List<String> matches = stream
+                    .map(p -> p.getFileName().toString())
+                    .filter(name -> name.startsWith(filePrefix))
+                    .collect(Collectors.toList());
+
+            // 5. If EXACTLY ONE entry matches, perform the completion
+            if (matches.size() == 1) {
+                String matchedName = matches.get(0);
+                
+                // Reconstruct the full replacement string preserving the user's path structure
+                String completedWord = dirPathString + matchedName;
+                
+                // Return the full command line with the required trailing space
+                return commandPrefix + completedWord + " ";
+            }
+
+        } catch (IOException e) {
+            // If an I/O error occurs, fail gracefully and return the unchanged input
+            return currentInput;
+        }
+
+        // Return unchanged input if there are 0 or multiple matches
         return currentInput;
     }
 }
