@@ -6,22 +6,59 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Scanner;
 import java.util.Set;
+import org.jline.reader.Candidate;
+import org.jline.reader.Completer;
+import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.ParsedLine;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
 
 public class Main {
     private static final Set<String> BUILTINS = new HashSet<>(Arrays.asList("exit", "echo", "type", "cd", "pwd"));
 
     public static void main(String[] args) throws Exception {
-        Scanner scanner = new Scanner(System.in);
-        
+        // Initialize JLine Terminal and LineReader for handling raw tab inputs
+        Terminal terminal = TerminalBuilder.builder()
+                .system(true)
+                .build();
+
+        // Custom completer logic to match partial text against echo and exit
+        Completer builtinCompleter = new Completer() {
+            @Override
+            public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+                String word = line.word();
+                // CodeCrafters autocompletion rules for this stage: only autocomplete echo and exit
+                if ("echo".startsWith(word)) {
+                    candidates.add(new Candidate("echo "));
+                }
+                if ("exit".startsWith(word)) {
+                    candidates.add(new Candidate("exit "));
+                }
+            }
+        };
+
+        LineReader reader = LineReaderBuilder.builder()
+                .terminal(terminal)
+                .completer(builtinCompleter)
+                .build();
+
         while (true) {
-            System.out.print("$ ");
-            if (!scanner.hasNextLine()) {
+            String input;
+            try {
+                // Read line using JLine terminal handler with custom '$ ' prompt
+                input = reader.readLine("$ ");
+            } catch (Exception e) {
+                // Break cleanly on EOF / Ctrl+D
                 break;
             }
-            String input = scanner.nextLine().trim();
+
+            if (input == null) {
+                break;
+            }
             
+            input = input.trim();
             if (input.isEmpty()) {
                 continue;
             }
