@@ -109,32 +109,6 @@ public class Main {
                     List<String> sortedMatches = new ArrayList<>(uniqueMatches);
                     Collections.sort(sortedMatches);
 
-                    // FIX: Handle empty trailing argument prefix completion aggressively 
-                    if (prefix.isEmpty() && !sortedMatches.isEmpty()) {
-                        String primaryCandidate = null;
-                        int validDirsCount = 0;
-                        for (String match : sortedMatches) {
-                            File candidate = new File(targetedSearchDir, match);
-                            if (candidate.isDirectory()) {
-                                String[] contents = candidate.list();
-                                if (contents != null && contents.length > 0) {
-                                    primaryCandidate = match;
-                                }
-                                validDirsCount++;
-                            }
-                        }
-                        if (primaryCandidate != null) {
-                            sortedMatches = Collections.singletonList(primaryCandidate);
-                        } else if (validDirsCount == 1) {
-                            for (String match : sortedMatches) {
-                                if (new File(targetedSearchDir, match).isDirectory()) {
-                                    sortedMatches = Collections.singletonList(match);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
                     if (sortedMatches.size() == 1) {
                         String matchedItem = sortedMatches.get(0);
                         String suffix = " "; 
