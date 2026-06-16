@@ -10,6 +10,9 @@ public class Main {
         
         while (true) {
             System.out.print("$ ");
+            if (!scanner.hasNextLine()) {
+                break;
+            }
             String input = scanner.nextLine().trim();
             
             if (input.isEmpty()) {
@@ -20,27 +23,29 @@ public class Main {
                 System.exit(0);
             }
             
-            // Execute the entered command line
             executeCommand(input);
         }
     }
 
     private static void executeCommand(String input) {
-        // Basic split by space 
-        String[] tokens = input.split("\\s+");
+        // 1. Parse tokens while respecting single and double quotes
+        List<String> tokens = parseArguments(input);
+        if (tokens.isEmpty()) {
+            return;
+        }
         
         List<String> commandArgs = new ArrayList<>();
         String redirectFile = null;
         boolean shouldRedirect = false;
 
-        // 1. Parse tokens to separate the executable command from the redirection
-        for (int i = 0; i < tokens.length; i++) {
-            String token = tokens[i];
+        // 2. Separate executable arguments from redirection operator
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
             if (token.equals(">") || token.equals("1>")) {
-                if (i + 1 < tokens.length) {
-                    redirectFile = tokens[i + 1];
+                if (i + 1 < tokens.size()) {
+                    redirectFile = tokens.get(i + 1);
                     shouldRedirect = true;
-                    i++; // Skip the filename token in the next loop pass
+                    i++; // Skip filename token
                 } else {
                     System.err.println("shell: syntax error near unexpected token 'newline'");
                     return;
@@ -54,10 +59,10 @@ public class Main {
             return;
         }
 
-        // 2. Handle Built-ins (like echo) so they respect redirection too
         String baseCommand = commandArgs.get(0);
+
+        // 3. Handle Built-ins (e.g., echo)
         if (baseCommand.equals("echo")) {
-            // Reconstruct echo string safely
             StringBuilder sb = new StringBuilder();
             for (int i = 1; i < commandArgs.size(); i++) {
                 sb.append(commandArgs.get(i)).append(i == commandArgs.size() - 1 ? "" : " ");
@@ -76,25 +81,18 @@ public class Main {
             return;
         }
 
-        // 3. Handle External Commands (ls, cat, etc.) via ProcessBuilder
+        // 4. Handle External Commands via ProcessBuilder
         ProcessBuilder pb = new ProcessBuilder(commandArgs);
 
         if (shouldRedirect && redirectFile != null) {
             File outputFile = new File(redirectFile);
-            
-            // Ensure parent directories exist automatically
             File parent = outputFile.getParentFile();
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
-
-            // Redirect stdout (1) to the file (overwrites contents naturally)
             pb.redirectOutput(ProcessBuilder.Redirect.to(outputFile));
-            
-            // Keep stderr pointing directly to the inherited console stream
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         } else {
-            // Normal fallback: inherit everything to terminal
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
@@ -105,5 +103,55 @@ public class Main {
         } catch (IOException | InterruptedException e) {
             System.out.println(baseCommand + ": command not found");
         }
+    }
+
+    /**
+     * Helper method to parse input strings into separate argument tokens
+     * while accurately respecting single quotes, double quotes, and backslashes.
+     */
+    private static List<String> parseArguments(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        
+        boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
+        boolean escaped = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (escaped) {
+                currentToken.append(c);
+                escaped = false;
+            } else if (c == '\\' && !inSingleQuotes) {
+                // If we are in double quotes, backslash only escapes specific characters
+                if (inDoubleQuotes) {
+                    if (i + 1 < input.length() && (input.charAt(i + 1) == '"' || input.charAt(i + 1) == '\\' || input.charAt(i + 1) == '$' || input.charAt(i + 1) == '\n')) {
+                        escaped = true;
+                    } else {
+                        currentToken.append(c);
+                    }
+                } else {
+                    escaped = true;
+                }
+            } else if (c == '\'' && !inDoubleQuotes) {
+                inSingleQuotes = !inSingleQuotes;
+            } else if (c == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+            } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
+                if (currentToken.length() > 0) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                }
+            } else {
+                currentToken.append(c);
+            }
+        }
+        
+        if (currentToken.length() > 0) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
     }
 }
