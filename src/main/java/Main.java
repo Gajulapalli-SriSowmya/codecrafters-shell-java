@@ -15,6 +15,10 @@ public class ShellCompletion {
      * @return The updated command line if a unique match is found, or the original input.
      */
     public static String handleTabCompletion(String currentInput) {
+        if (currentInput == null) {
+            return "";
+        }
+
         // 1. Isolate the last argument/token the user is currently typing
         int lastSpaceIdx = currentInput.lastIndexOf(' ');
         String commandPrefix = (lastSpaceIdx == -1) ? "" : currentInput.substring(0, lastSpaceIdx + 1);
@@ -45,8 +49,8 @@ public class ShellCompletion {
             return currentInput;
         }
 
+        // 4. Find all files/folders inside the directory that start with the prefix
         try (Stream<Path> stream = Files.list(searchDir)) {
-            // 4. Find all files/folders inside the directory that start with the prefix
             List<String> matches = stream
                     .map(p -> p.getFileName().toString())
                     .filter(name -> name.startsWith(filePrefix))
