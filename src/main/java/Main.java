@@ -41,41 +41,29 @@ public class Main {
                     lastTabInput = currentInput;
                 }
 
-                // Check if we have anything typed (ignoring outer spaces for command check)
-                if (!currentInput.trim().isEmpty()) {
+                if (!currentInput.isEmpty()) {
                     Set<String> uniqueMatches = new HashSet<>();
                     String prefix = "";
                     
-                    // We are in filename completion mode if there is a space separating a command from arguments
-                    boolean isFilenameCompletion = currentInput.trim().contains(" ") || currentInput.endsWith(" ");
+                    // We are completing a filename/argument if there's a space present anywhere
+                    boolean isFilenameCompletion = currentInput.contains(" ");
                     File targetedSearchDir = null;
 
                     if (isFilenameCompletion) {
-                        // Find where the last argument starts by stripping trailing spaces for layout calculations
-                        String trackingInput = currentInput;
-                        while (trackingInput.endsWith(" ")) {
-                            trackingInput = trackingInput.substring(0, trackingInput.length() - 1);
-                        }
-                        
-                        int lastSpaceIdx = trackingInput.lastIndexOf(' ');
-                        String pathAndPrefix = "";
-                        if (lastSpaceIdx != -1) {
-                            pathAndPrefix = currentInput.substring(lastSpaceIdx + 1);
-                        } else {
-                            // It was just "command " with nothing after it yet
-                            pathAndPrefix = currentInput.substring(currentInput.indexOf(' ') + 1);
-                        }
-                        
                         targetedSearchDir = new File(System.getProperty("user.dir"));
                         
-                        if (pathAndPrefix.contains("/")) {
-                            int lastSlashIdx = pathAndPrefix.lastIndexOf('/');
-                            String dirPart = pathAndPrefix.substring(0, lastSlashIdx + 1);
-                            prefix = pathAndPrefix.substring(lastSlashIdx + 1);
-                            
+                        // Extract everything after the first space (the arguments portion)
+                        int firstSpaceIdx = currentInput.indexOf(' ');
+                        String argsPart = currentInput.substring(firstSpaceIdx + 1);
+                        
+                        // If there are subdirectories typed, locate them
+                        if (argsPart.contains("/")) {
+                            int lastSlashIdx = argsPart.lastIndexOf('/');
+                            String dirPart = argsPart.substring(0, lastSlashIdx + 1);
+                            prefix = argsPart.substring(lastSlashIdx + 1);
                             targetedSearchDir = new File(targetedSearchDir, dirPart);
                         } else {
-                            prefix = pathAndPrefix;
+                            prefix = argsPart;
                         }
                         
                         if (targetedSearchDir.exists() && targetedSearchDir.isDirectory()) {
