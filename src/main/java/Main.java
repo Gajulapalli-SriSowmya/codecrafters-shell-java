@@ -25,10 +25,6 @@ public class Main {
                 continue;
             }
             
-            if (input.equals("exit 0")) {
-                System.exit(0);
-            }
-            
             executeCommand(input);
         }
     }
@@ -67,8 +63,20 @@ public class Main {
 
         String baseCommand = commandArgs.get(0);
 
-        // 3. Handle Built-in Commands (echo, cd, pwd, type)
-        if (baseCommand.equals("echo")) {
+        // 3. Handle Built-in Commands (exit, echo, cd, pwd, type)
+        if (baseCommand.equals("exit")) {
+            int exitCode = 0;
+            if (commandArgs.size() > 1) {
+                try {
+                    exitCode = Integer.parseInt(commandArgs.get(1));
+                } catch (NumberFormatException e) {
+                    exitCode = 0;
+                }
+            }
+            System.exit(exitCode);
+            return;
+
+        } else if (baseCommand.equals("echo")) {
             StringBuilder sb = new StringBuilder();
             for (int i = 1; i < commandArgs.size(); i++) {
                 sb.append(commandArgs.get(i)).append(i == commandArgs.size() - 1 ? "" : " ");
@@ -121,14 +129,12 @@ public class Main {
             if (BUILTINS.contains(testCommand)) {
                 outputText = testCommand + " is a shell builtin\n";
             } else {
-                // Check if executable exists and is actually executable inside the system path
                 String pathEnv = System.getenv("PATH");
                 String foundPath = null;
                 if (pathEnv != null) {
                     String[] paths = pathEnv.split(File.pathSeparator);
                     for (String path : paths) {
                         File file = new File(path, testCommand);
-                        // CRITICAL FIX: Explicitly verify that the file canExecute()
                         if (file.exists() && file.isFile() && file.canExecute()) {
                             foundPath = file.getAbsolutePath();
                             break;
