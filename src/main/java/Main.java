@@ -38,14 +38,21 @@ public class Main {
                 System.out.println(System.getProperty("user.dir"));
             }
             
-            // 4. Handle the cd builtin command (Supports Absolute & Relative paths)
+            // 4. Handle the cd builtin command (Supports Absolute, Relative, and Home paths)
             else if (command.equals("cd")) {
                 if (tokens.length < 2) {
                     continue; 
                 }
                 String targetPath = tokens[1];
-                File directory;
+                
+                // Resolve the ~ character to the HOME environment variable
+                if (targetPath.equals("~")) {
+                    targetPath = System.getenv("HOME");
+                } else if (targetPath.startsWith("~/")) {
+                    targetPath = System.getenv("HOME") + targetPath.substring(1);
+                }
 
+                File directory;
                 // If path starts with '/' it's absolute; otherwise resolve relative to current dir
                 if (targetPath.startsWith("/")) {
                     directory = new File(targetPath);
@@ -54,16 +61,16 @@ public class Main {
                 }
 
                 try {
-                    // getCanonicalFile() resolves '.' and '..' and normalizes the path
+                    // Normalize the path structure (resolves '.' and '..')
                     File canonicalDir = directory.getCanonicalFile();
 
                     if (canonicalDir.exists() && canonicalDir.isDirectory()) {
                         System.setProperty("user.dir", canonicalDir.getAbsolutePath());
                     } else {
-                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                        System.out.println("cd: " + tokens[1] + ": No such file or directory");
                     }
                 } catch (Exception e) {
-                    System.out.println("cd: " + targetPath + ": No such file or directory");
+                    System.out.println("cd: " + tokens[1] + ": No such file or directory");
                 }
             }
             
