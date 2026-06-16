@@ -8,13 +8,21 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine().trim();
 
-            // Handle the exit builtin command
-            if (input.equals("exit")) {
+            // 1. Handle the exit builtin command
+            if (input.equals("exit 0") || input.equals("exit")) {
                 break;
             }
-
-            // Handle unrecognized commands
-            System.out.println(input + ": command not found");
+            
+            // 2. Handle the echo builtin command
+            else if (input.startsWith("echo ")) {
+                // Extract everything after "echo " (5 characters)
+                System.out.println(input.substring(5));
+            } 
+            
+            // 3. Handle unrecognized commands
+            else {
+                System.out.println(input + ": command not found");
+            }
         }
     }
 }
