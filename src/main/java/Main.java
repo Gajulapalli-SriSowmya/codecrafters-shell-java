@@ -723,16 +723,10 @@ public class Main {
 
             if (c == '\\' && i + 1 < input.length()) {
                 char next = input.charAt(i + 1);
-                if (next == ' ' || next == '\t' || next == '\n'
-                        || next == '"' || next == '\''
-                        || next == '\\' || next == '|' || next == '>'
-                        || next == '<' || next == '&' || next == '$'
-                        || next == '`') {
+                if (next != '\n') {
                     currentToken.append(next);
-                    i++;
-                    continue;
                 }
-                currentToken.append(c);
+                i++;
                 continue;
             }
 
