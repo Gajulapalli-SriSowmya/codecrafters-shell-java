@@ -2,6 +2,13 @@ import java.io.*;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
+import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.Candidate;
+import org.jline.reader.Completer;
+import org.jline.reader.ParsedLine;
 
 public class Main {
 
@@ -496,23 +503,33 @@ public class Main {
         Set<String> builtinCommands = new HashSet<>();
         fillBuiltinCommands(builtinCommands);
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (originalSttySettings != null) {
-                restoreSttySettings(originalSttySettings);
-            }
-        }));
-
         Path currpath = Paths.get("");
-        Scanner scanner = new Scanner(System.in);
+
+        Terminal terminal;
+        LineReader reader;
+        try {
+            terminal = TerminalBuilder.builder()
+                    .system(true)
+                    .dumb(true) // Use dumb terminal fallback if system fails
+                    .build();
+            reader = LineReaderBuilder.builder()
+                    .terminal(terminal)
+                    .completer(new MyCompleter(builtinCommands))
+                    .build();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
 
         while (true) {
             reapFinishedJobs();
-            System.out.print("$ ");
             String input;
             try {
-                input = readLineRaw(scanner, builtinCommands);
-            } catch (Exception e) {
-                input = scanner.hasNextLine() ? scanner.nextLine() : "";
+                input = reader.readLine("$ ");
+            } catch (org.jline.reader.UserInterruptException e) {
+                continue;
+            } catch (org.jline.reader.EndOfFileException e) {
+                System.exit(0);
+                return;
             }
 
             List<String> tokens = tokenize(input);
@@ -777,255 +794,77 @@ public class Main {
         return currpath;
     }
 
-    private static String originalSttySettings = null;
+    static class MyCompleter implements Completer {
+        private final Set<String> builtinCommands;
 
-    private static String getSttySettings() {
-        try {
-            Process p = new ProcessBuilder("/bin/sh", "-c", "stty -g < /dev/tty")
-                    .start();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                p.waitFor();
-                if (p.exitValue() == 0) {
-                    return r.readLine();
-                }
-            }
-        } catch (Exception e) {
-            // Ignore
-        }
-        return null;
-    }
-
-    private static void setRawMode() {
-        try {
-            new ProcessBuilder("/bin/sh", "-c", "stty raw -echo < /dev/tty")
-                    .start()
-                    .waitFor();
-        } catch (Exception e) {
-            // Ignore
-        }
-    }
-
-    private static void restoreSttySettings(String settings) {
-        try {
-            new ProcessBuilder("/bin/sh", "-c", "stty " + settings + " < /dev/tty")
-                    .start()
-                    .waitFor();
-        } catch (Exception e) {
-            // Ignore
-        }
-    }
-
-    public static String readLineRaw(Scanner scanner, Set<String> builtinCommands) throws Exception {
-        boolean isUnix = !System.getProperty("os.name").toLowerCase().contains("win");
-        if (!isUnix) {
-            return scanner.hasNextLine() ? scanner.nextLine() : "";
+        MyCompleter(Set<String> builtinCommands) {
+            this.builtinCommands = builtinCommands;
         }
 
-        if (originalSttySettings == null) {
-            originalSttySettings = getSttySettings();
-        }
-        if (originalSttySettings == null) {
-            return scanner.hasNextLine() ? scanner.nextLine() : "";
-        }
+        @Override
+        public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+            String word = line.word();
+            int wordIndex = line.wordIndex();
 
-        setRawMode();
-        StringBuilder buffer = new StringBuilder();
-        int tabCount = 0;
-        try {
-            while (true) {
-                int c = System.in.read();
-                if (c == -1) {
-                    break;
-                }
-                if (c == 3) { // Ctrl-C
-                    System.out.print("^C\r\n$ ");
-                    System.out.flush();
-                    buffer.setLength(0);
-                    tabCount = 0;
-                    continue;
-                }
-                if (c == 4) { // Ctrl-D
-                    if (buffer.length() == 0) {
-                        System.exit(0);
-                    } else {
-                        System.out.print("\u0007");
-                        System.out.flush();
+            if (wordIndex == 0) {
+                for (String cmd : builtinCommands) {
+                    if (cmd.startsWith(word)) {
+                        candidates.add(new Candidate(cmd, cmd, null, null, " ", null, true));
                     }
-                    tabCount = 0;
-                    continue;
                 }
-                if (c == 10 || c == 13) { // Enter
-                    System.out.print("\r\n");
-                    System.out.flush();
-                    break;
-                }
-                if (c == 127 || c == 8) { // Backspace
-                    if (buffer.length() > 0) {
-                        buffer.setLength(buffer.length() - 1);
-                        System.out.print("\b \b");
-                        System.out.flush();
-                    }
-                    tabCount = 0;
-                } else if (c == 9) { // Tab
-                    tabCount++;
-                    handleAutocomplete(buffer, builtinCommands, tabCount);
-                } else {
-                    tabCount = 0;
-                    buffer.append((char) c);
-                    System.out.print((char) c);
-                    System.out.flush();
-                }
-            }
-            return buffer.toString();
-        } finally {
-            restoreSttySettings(originalSttySettings);
-        }
-    }
-
-    static class Suggestions {
-        String prefix;
-        List<String> candidates;
-        boolean isCommand;
-
-        Suggestions(String prefix, List<String> candidates, boolean isCommand) {
-            this.prefix = prefix;
-            this.candidates = candidates;
-            this.isCommand = isCommand;
-        }
-    }
-
-    public static Suggestions getSuggestions(String input, Set<String> builtinCommands) {
-        String trimmed = input.stripLeading();
-        int firstSpace = trimmed.indexOf(' ');
-
-        boolean isCommand = (firstSpace == -1 && !input.endsWith(" "));
-
-        List<String> candidates = new ArrayList<>();
-        String prefix = "";
-
-        if (isCommand) {
-            prefix = trimmed;
-            for (String cmd : builtinCommands) {
-                if (cmd.startsWith(prefix)) {
-                    candidates.add(cmd);
-                }
-            }
-            String[] pathDirs = Optional.ofNullable(System.getenv("PATH"))
-                    .orElse("")
-                    .split(File.pathSeparator);
-            for (String dir : pathDirs) {
-                File d = new File(dir);
-                if (d.isDirectory()) {
-                    File[] files = d.listFiles();
-                    if (files != null) {
-                        for (File f : files) {
-                            if (f.isFile() && f.canExecute()) {
-                                String name = f.getName();
-                                if (name.startsWith(prefix) && !candidates.contains(name)) {
-                                    candidates.add(name);
+                String[] pathDirs = Optional.ofNullable(System.getenv("PATH"))
+                        .orElse("")
+                        .split(File.pathSeparator);
+                for (String dir : pathDirs) {
+                    File d = new File(dir);
+                    if (d.isDirectory()) {
+                        File[] files = d.listFiles();
+                        if (files != null) {
+                            for (File f : files) {
+                                if (f.isFile() && f.canExecute()) {
+                                    String name = f.getName();
+                                    if (name.startsWith(word)) {
+                                        candidates.add(new Candidate(name, name, null, null, " ", null, true));
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        } else {
-            int lastSpace = input.lastIndexOf(' ');
-            String lastWord = (lastSpace == -1) ? input : input.substring(lastSpace + 1);
-
-            String dirPath = ".";
-            prefix = lastWord;
-            int lastSlash = lastWord.lastIndexOf('/');
-            if (lastSlash != -1) {
-                dirPath = lastWord.substring(0, lastSlash);
-                if (dirPath.isEmpty()) {
-                    dirPath = "/";
-                }
-                prefix = lastWord.substring(lastSlash + 1);
-            }
-
-            if (dirPath.startsWith("~")) {
-                String home = System.getenv("HOME");
-                if (home == null) home = System.getenv("USERPROFILE");
-                if (home == null) home = System.getProperty("user.home");
-                dirPath = dirPath.replace("~", home);
-            }
-
-            File dir = new File(dirPath);
-            File[] files = dir.listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    String name = f.getName();
-                    if (name.startsWith(prefix)) {
-                        if (prefix.isEmpty() && name.startsWith(".")) {
-                            continue;
-                        }
-                        if (f.isDirectory()) {
-                            candidates.add(name + "/");
-                        } else {
-                            candidates.add(name + " ");
-                        }
-                    }
-                }
-            }
-        }
-
-        Collections.sort(candidates);
-        return new Suggestions(prefix, candidates, isCommand);
-    }
-
-    private static String getLCP(List<String> list) {
-        if (list == null || list.isEmpty()) return "";
-        String s1 = list.get(0);
-        int limit = s1.length();
-        for (int i = 1; i < list.size(); i++) {
-            String s2 = list.get(i);
-            int j = 0;
-            while (j < limit && j < s2.length() && s1.charAt(j) == s2.charAt(j)) {
-                j++;
-            }
-            limit = j;
-        }
-        return s1.substring(0, limit);
-    }
-
-    private static void handleAutocomplete(StringBuilder buffer, Set<String> builtinCommands, int tabCount) {
-        String currentInput = buffer.toString();
-        Suggestions sug = getSuggestions(currentInput, builtinCommands);
-
-        if (sug.candidates.isEmpty()) {
-            System.out.print("\u0007");
-            System.out.flush();
-            return;
-        }
-
-        if (sug.candidates.size() == 1) {
-            String match = sug.candidates.get(0);
-            String suffix = (sug.isCommand && !match.endsWith(" ")) ? " " : "";
-            String toAppend = match.substring(sug.prefix.length()) + suffix;
-            buffer.append(toAppend);
-            System.out.print(toAppend);
-            System.out.flush();
-        } else {
-            String lcp = getLCP(sug.candidates);
-            if (lcp.length() > sug.prefix.length()) {
-                String toAppend = lcp.substring(sug.prefix.length());
-                buffer.append(toAppend);
-                System.out.print(toAppend);
-                System.out.flush();
             } else {
-                if (tabCount >= 2) {
-                    System.out.print("\r\n");
-                    List<String> displayNames = new ArrayList<>();
-                    for (String cand : sug.candidates) {
-                        displayNames.add(cand.trim());
+                String dirPath = ".";
+                String prefix = word;
+                int lastSlash = word.lastIndexOf('/');
+                if (lastSlash != -1) {
+                    dirPath = word.substring(0, lastSlash);
+                    if (dirPath.isEmpty()) {
+                        dirPath = "/";
                     }
-                    System.out.print(String.join("  ", displayNames) + "\r\n");
-                    System.out.print("$ " + buffer.toString());
-                    System.out.flush();
-                } else {
-                    System.out.print("\u0007");
-                    System.out.flush();
+                    prefix = word.substring(lastSlash + 1);
+                }
+
+                if (dirPath.startsWith("~")) {
+                    String home = System.getenv("HOME");
+                    if (home == null) home = System.getenv("USERPROFILE");
+                    if (home == null) home = System.getProperty("user.home");
+                    dirPath = dirPath.replace("~", home);
+                }
+
+                File dir = new File(dirPath);
+                File[] files = dir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        String name = f.getName();
+                        if (name.startsWith(prefix)) {
+                            if (prefix.isEmpty() && name.startsWith(".")) {
+                                continue;
+                            }
+                            String suffix = f.isDirectory() ? "/" : " ";
+                            String pathPrefix = lastSlash != -1 ? word.substring(0, lastSlash + 1) : "";
+                            String val = pathPrefix + name;
+                            candidates.add(new Candidate(val, name, null, null, suffix, null, true));
+                        }
+                    }
                 }
             }
         }
