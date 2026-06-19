@@ -675,7 +675,6 @@ public class Main {
         StringBuilder currentToken = new StringBuilder();
         boolean insideSingleQuote = false;
         boolean insideDoubleQuote = false;
-        boolean hasTokenContent = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
@@ -683,61 +682,68 @@ public class Main {
             if (insideSingleQuote) {
                 if (c == '\'') {
                     insideSingleQuote = false;
-                    hasTokenContent = true;
                 } else {
                     currentToken.append(c);
-                    hasTokenContent = true;
                 }
-            } else if (insideDoubleQuote) {
-                if (c == '\"') {
-                    insideDoubleQuote = false;
-                    hasTokenContent = true;
-                } else if (c == '\\') {
-                    if (i + 1 < input.length()) {
-                        char nextChar = input.charAt(i + 1);
-                        if (nextChar == '\\' || nextChar == '\"' || nextChar == '$' || nextChar == '`') {
-                            currentToken.append(nextChar);
-                            i++;
-                        } else {
-                            currentToken.append(c);
-                        }
-                    } else {
-                        currentToken.append(c);
-                    }
-                    hasTokenContent = true;
-                } else {
-                    currentToken.append(c);
-                    hasTokenContent = true;
-                }
-            } else {
-                if (c == '\'') {
-                    insideSingleQuote = true;
-                    hasTokenContent = true;
-                } else if (c == '\"') {
-                    insideDoubleQuote = true;
-                    hasTokenContent = true;
-                } else if (c == '\\') {
-                    if (i + 1 < input.length()) {
-                        currentToken.append(input.charAt(i + 1));
+                continue;
+            }
+
+            if (insideDoubleQuote) {
+                if (c == '\\' && i + 1 < input.length()) {
+                    char next = input.charAt(i + 1);
+                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                        currentToken.append(next);
+                        i++;
+                    } else if (next == '\n') {
                         i++;
                     } else {
                         currentToken.append(c);
                     }
-                    hasTokenContent = true;
-                } else if (c == ' ') {
-                    if (hasTokenContent || !currentToken.isEmpty()) {
-                        tokens.add(currentToken.toString());
-                        currentToken.setLength(0);
-                        hasTokenContent = false;
-                    }
+                } else if (c == '"') {
+                    insideDoubleQuote = false;
                 } else {
                     currentToken.append(c);
-                    hasTokenContent = true;
                 }
+                continue;
             }
+
+            if (c == '\'') {
+                insideSingleQuote = true;
+                continue;
+            }
+
+            if (c == '"') {
+                insideDoubleQuote = true;
+                continue;
+            }
+
+            if (c == '\\' && i + 1 < input.length()) {
+                char next = input.charAt(i + 1);
+                if (next == ' ' || next == '\t' || next == '\n'
+                        || next == '"' || next == '\''
+                        || next == '\\' || next == '|' || next == '>'
+                        || next == '<' || next == '&' || next == '$'
+                        || next == '`') {
+                    currentToken.append(next);
+                    i++;
+                    continue;
+                }
+                currentToken.append(c);
+                continue;
+            }
+
+            if (c == ' ' || c == '\t' || c == '\n') {
+                if (!currentToken.isEmpty()) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                }
+                continue;
+            }
+
+            currentToken.append(c);
         }
 
-        if (hasTokenContent || !currentToken.isEmpty()) {
+        if (!currentToken.isEmpty()) {
             tokens.add(currentToken.toString());
         }
 
