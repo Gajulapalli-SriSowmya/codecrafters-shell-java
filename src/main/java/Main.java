@@ -516,9 +516,13 @@ public class Main {
                     .dumb(true)
                     .build();
             terminal = wrapTerminal(baseTerminal);
+            org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
+            parser.setEscapeChars(new char[]{});
+            parser.setQuoteChars(new char[]{});
             reader = LineReaderBuilder.builder()
                     .terminal(terminal)
                     .completer(new MyCompleter(builtinCommands))
+                    .parser(parser)
                     .build();
             reader.unsetOpt(LineReader.Option.LIST_AMBIGUOUS);
             reader.unsetOpt(LineReader.Option.AUTO_MENU);
