@@ -881,7 +881,8 @@ public class Main {
                     lcp = getSharedPrefix(lcp, candidates.get(i).value());
                 }
                 if (lcp.equals(word)) {
-                    reader.getTerminal().beep();
+                    reader.getTerminal().writer().write("\u0007");
+                    reader.getTerminal().writer().flush();
                 }
             }
         }
