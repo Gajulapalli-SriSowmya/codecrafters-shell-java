@@ -518,6 +518,7 @@ public class Main {
                     .build();
             reader.unsetOpt(LineReader.Option.LIST_AMBIGUOUS);
             reader.unsetOpt(LineReader.Option.AUTO_MENU);
+            reader.unsetOpt(LineReader.Option.AUTO_LIST);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
