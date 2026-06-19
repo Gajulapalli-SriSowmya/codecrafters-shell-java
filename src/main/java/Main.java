@@ -841,7 +841,7 @@ public class Main {
                     break;
                 }
                 if (c == 3) { // Ctrl-C
-                    System.out.print("^C\n$ ");
+                    System.out.print("^C\r\n$ ");
                     System.out.flush();
                     buffer.setLength(0);
                     tabCount = 0;
@@ -858,7 +858,7 @@ public class Main {
                     continue;
                 }
                 if (c == 10 || c == 13) { // Enter
-                    System.out.print("\n");
+                    System.out.print("\r\n");
                     System.out.flush();
                     break;
                 }
@@ -1018,12 +1018,12 @@ public class Main {
                 System.out.flush();
             } else {
                 if (tabCount >= 2) {
-                    System.out.print("\n");
+                    System.out.print("\r\n");
                     List<String> displayNames = new ArrayList<>();
                     for (String cand : sug.candidates) {
                         displayNames.add(cand.trim());
                     }
-                    System.out.println(String.join("  ", displayNames));
+                    System.out.print(String.join("  ", displayNames) + "\r\n");
                     System.out.print("$ " + buffer.toString());
                     System.out.flush();
                 } else {
