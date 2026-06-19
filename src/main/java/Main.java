@@ -781,8 +781,7 @@ public class Main {
 
     private static String getSttySettings() {
         try {
-            Process p = new ProcessBuilder("stty", "-g")
-                    .redirectInput(ProcessBuilder.Redirect.INHERIT)
+            Process p = new ProcessBuilder("/bin/sh", "-c", "stty -g < /dev/tty")
                     .start();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                 p.waitFor();
@@ -798,8 +797,7 @@ public class Main {
 
     private static void setRawMode() {
         try {
-            new ProcessBuilder("stty", "raw", "-echo")
-                    .inheritIO()
+            new ProcessBuilder("/bin/sh", "-c", "stty raw -echo < /dev/tty")
                     .start()
                     .waitFor();
         } catch (Exception e) {
@@ -809,8 +807,7 @@ public class Main {
 
     private static void restoreSttySettings(String settings) {
         try {
-            new ProcessBuilder("stty", settings)
-                    .inheritIO()
+            new ProcessBuilder("/bin/sh", "-c", "stty " + settings + " < /dev/tty")
                     .start()
                     .waitFor();
         } catch (Exception e) {
