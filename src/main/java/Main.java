@@ -9,6 +9,9 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.Candidate;
 import org.jline.reader.Completer;
 import org.jline.reader.ParsedLine;
+import java.lang.reflect.Proxy;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
 
 public class Main {
 
@@ -508,10 +511,11 @@ public class Main {
         Terminal terminal;
         LineReader reader;
         try {
-            terminal = TerminalBuilder.builder()
+            Terminal baseTerminal = TerminalBuilder.builder()
                     .system(true)
-                    .dumb(true) // Use dumb terminal fallback if system fails
+                    .dumb(true)
                     .build();
+            terminal = wrapTerminal(baseTerminal);
             reader = LineReaderBuilder.builder()
                     .terminal(terminal)
                     .completer(new MyCompleter(builtinCommands))
@@ -871,5 +875,29 @@ public class Main {
                 }
             }
         }
+    }
+
+    private static Terminal wrapTerminal(Terminal original) {
+        return (Terminal) Proxy.newProxyInstance(
+                Terminal.class.getClassLoader(),
+                new Class<?>[]{Terminal.class},
+                new InvocationHandler() {
+                    @Override
+                    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+                        if (method.getName().equals("beep")) {
+                            try {
+                                original.writer().write("\u0007");
+                                original.writer().flush();
+                            } catch (Exception e) {
+                                // Ignore
+                            }
+                        }
+                        try {
+                            return method.invoke(original, args);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    }
+                });
     }
 }
