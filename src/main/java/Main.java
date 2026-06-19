@@ -874,6 +874,26 @@ public class Main {
                     }
                 }
             }
+
+            if (candidates.size() > 1) {
+                String lcp = candidates.get(0).value();
+                for (int i = 1; i < candidates.size(); i++) {
+                    lcp = getSharedPrefix(lcp, candidates.get(i).value());
+                }
+                if (lcp.equals(word)) {
+                    reader.getTerminal().beep();
+                }
+            }
+        }
+
+        private String getSharedPrefix(String s1, String s2) {
+            int minLen = Math.min(s1.length(), s2.length());
+            for (int i = 0; i < minLen; i++) {
+                if (s1.charAt(i) != s2.charAt(i)) {
+                    return s1.substring(0, i);
+                }
+            }
+            return s1.substring(0, minLen);
         }
     }
 
