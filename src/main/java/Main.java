@@ -884,7 +884,18 @@ public class Main {
                 new InvocationHandler() {
                     @Override
                     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+                        boolean isBell = false;
                         if (method.getName().equals("beep")) {
+                            isBell = true;
+                        } else if (method.getName().equals("puts")) {
+                            if (args != null && args.length > 0 && args[0] != null) {
+                                if (args[0].toString().equals("bell")) {
+                                    isBell = true;
+                                }
+                            }
+                        }
+
+                        if (isBell) {
                             try {
                                 original.writer().write("\u0007");
                                 original.writer().flush();
