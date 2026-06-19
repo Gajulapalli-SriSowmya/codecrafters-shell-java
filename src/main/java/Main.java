@@ -516,6 +516,8 @@ public class Main {
                     .terminal(terminal)
                     .completer(new MyCompleter(builtinCommands))
                     .build();
+            reader.unsetOpt(LineReader.Option.LIST_AMBIGUOUS);
+            reader.unsetOpt(LineReader.Option.AUTO_MENU);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
